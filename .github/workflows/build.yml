@@ -17,34 +17,41 @@ jobs:
         app: [CryptoAI, GoldDollarAI]
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Find and extract project ZIP
+      - name: Extract project ZIP
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "Project ZIP not found"
-            exit 1
-          fi
+          test -n "$ZIP_FILE"
           mkdir source
           unzip -q "$ZIP_FILE" -d source
           test -f "source/${{ matrix.app }}/settings.gradle"
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      - name: Set Java target to 17
+        run: |
+          cat > /tmp/java17.init.gradle <<'EOF'
+          gradle.projectsEvaluated {
+            allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                sourceCompatibility = '17'
+                targetCompatibility = '17'
+              }
+            }
+          }
+          EOF
+
       - name: Build APK
         working-directory: source/${{ matrix.app }}
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon -I /tmp/java17.init.gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
