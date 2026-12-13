@@ -12,6 +12,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         app: [CryptoAI, GoldDollarAI]
 
@@ -19,14 +20,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Find and extract ZIP
+      - name: Find and extract project ZIP
         run: |
           ZIP_FILE=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
           if [ -z "$ZIP_FILE" ]; then
-            echo "ZIP file not found"
+            echo "Project ZIP not found"
             exit 1
           fi
-          unzip -o "$ZIP_FILE" -d extracted
+          mkdir source
+          unzip -q "$ZIP_FILE" -d source
+          test -f "source/${{ matrix.app }}/settings.gradle"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -40,11 +43,11 @@ jobs:
           gradle-version: '8.9'
 
       - name: Build APK
-        working-directory: extracted/${{ matrix.app }}
-        run: gradle assembleDebug
+        working-directory: source/${{ matrix.app }}
+        run: gradle --no-daemon assembleDebug
 
-      - name: Save APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app }}-APK
-          path: extracted/${{ matrix.app }}/app/build/outputs/apk/debug/*.apk
+          path: source/${{ matrix.app }}/app/build/outputs/apk/debug/*.apk
